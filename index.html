@@ -40,11 +40,22 @@ label{display:inline-block;text-decoration:underline;cursor:pointer;font-size:.9
 #isi>.cd .judul{font-size:1.6rem}
 #isi>.cd .waktu{font-size:2.5rem}
 #isi>.cd small{font-size:.9rem}
+#kejutan{position:fixed;inset:0;z-index:20;background:#120616;display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px}
+#kejutan canvas{position:absolute;inset:0;width:100%;height:100%}
+#kejutan>:not(canvas){position:relative}
+#kejutan h1{font-size:clamp(3rem,13vw,5rem);animation:denyut 1.4s infinite}
 @media (prefers-reduced-motion:reduce){*{animation-duration:0s!important}.hati{display:none}}
 </style>
 </head>
 <body>
 <audio id="lagu" src="jatuh-suka.mp3" loop></audio>
+
+<div id="kejutan" role="dialog" aria-label="Kejutan tahun baru">
+  <canvas id="api"></canvas>
+  <h1>Selamat Tahun Baru 2027, Sayang!</h1>
+  <p>Orang pertama yang mau aku ajak melewati tahun ini: kamu.<br>Makasih sudah ada di 2026. Di 2027, tetap sama aku ya ❤️</p>
+  <button onclick="lanjut()">Iya, aku mau 💕</button>
+</div>
 
 <section id="buka">
   <div id="amplop">💌</div>
@@ -60,8 +71,6 @@ label{display:inline-block;text-decoration:underline;cursor:pointer;font-size:.9
   <button id="piringan" onclick="putarJeda()">Putar ▶</button>
   <h2>Jatuh Suka</h2>
   <p>Lagu dari Tulus, buat kamu.</p>
-  <iframe height="152" allow="encrypted-media" title="Jatuh Suka di Spotify" src="https://open.spotify.com/embed/track/6PqWdGIYq5xdLaa4zCZfRp"></iframe>
-  <label>Pilih file lagu dari perangkat<input type="file" accept="audio/*" id="pilih" hidden></label>
 </section>
 
 <section>
@@ -117,13 +126,10 @@ function buka() {
   $('isi').style.display = 'block';
   putar(); hujan(12);
 }
-function putar() { lagu.play().catch(() => $('piringan').textContent = 'Pakai Spotify ↓'); }
+function putar() { lagu.play().catch(() => $('piringan').textContent = 'Putar ▶'); }
 function putarJeda() { lagu.paused ? putar() : lagu.pause(); }
 lagu.onplay = () => { $('piringan').classList.add('on'); $('piringan').textContent = 'Jeda ⏸'; };
 lagu.onpause = () => { $('piringan').classList.remove('on'); $('piringan').textContent = 'Putar ▶'; };
-$('pilih').onchange = e => {
-  if (e.target.files[0]) { lagu.src = URL.createObjectURL(e.target.files[0]); putar(); }
-};
 
 function hitung() {
   const d = Date.now() - new Date('2025-01-12T00:00:00+08:00');
@@ -176,7 +182,37 @@ function soal() {
 }
 soal();
 
-const TAHUN_BARU = Date.parse('2027-01-01T00:00:00+08:00');
+// Tambahkan #tes di akhir alamat untuk mencoba kejutan (10 detik)
+const TAHUN_BARU = location.hash === '#tes' ? Date.now() + 10000 : Date.parse('2027-01-01T00:00:00+08:00');
+let kembangApi;
+function rayakan() {
+  $('kejutan').style.display = 'flex';
+  const c = $('api'), x = c.getContext('2d');
+  c.width = innerWidth; c.height = innerHeight;
+  let p = [], f = 0;
+  (function gambar() {
+    if (f++ % 35 === 0) {
+      const cx = Math.random() * c.width, cy = Math.random() * c.height * .6, warna = acak(['#ff6b8a', '#ffd166', '#c084fc', '#7ee8fa']);
+      for (let i = 0; i < 60; i++) {
+        const a = Math.random() * 6.28, v = 1 + Math.random() * 4;
+        p.push({ x: cx, y: cy, dx: Math.cos(a) * v, dy: Math.sin(a) * v, umur: 70, warna });
+      }
+    }
+    x.clearRect(0, 0, c.width, c.height);
+    p = p.filter(q => q.umur-- > 0);
+    p.forEach(q => {
+      q.x += q.dx; q.y += q.dy; q.dy += .04;
+      x.globalAlpha = q.umur / 70; x.fillStyle = q.warna;
+      x.fillRect(q.x, q.y, 3, 3);
+    });
+    kembangApi = requestAnimationFrame(gambar);
+  })();
+}
+function lanjut() {
+  cancelAnimationFrame(kembangApi);
+  $('kejutan').style.display = 'none';
+  if ($('isi').style.display === 'block') putar(); else buka();
+}
 let dirayakan = false;
 function mundur() {
   const sisa = Math.max(0, Math.ceil((TAHUN_BARU - Date.now()) / 1000));
@@ -188,6 +224,7 @@ function mundur() {
   isi('.cd small', sisa ? 'jam : menit : detik · sekarang ' + jam + ' WITA' : 'Semoga di tahun ini kita makin sayang.');
   if (!sisa && !dirayakan) {
     dirayakan = true;
+    rayakan();
     hujan(60);
     setInterval(() => hujan(10), 3000);
   }
